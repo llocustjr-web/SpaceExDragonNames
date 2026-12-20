@@ -1,0 +1,533 @@
+The BUILD file is registered and Names now has an API structure for unique API usage.
+
+BUILD file registered
+
+This is distinct from the root BUILD.bazel already held:
+
+- Root BUILD: Gazelle, modules mapping, requirements lock, conftest
+- New package BUILD: BUILD-axlearn-package.bazel
+  - # gazelle:python_extension disabled
+  - py_library(name = "axlearn")
+  - srcs = ["__init__.py"]
+  - visibility = ["//:__subpackages__"]
+  - 196 bytes
+  - SHA-256 14b57a7de286133e34739a18be28680e38130be231d41a331fa184fde59ac0c8
+
+No Bazel build was run.
+
+Names API structure
+
+- Namespace: names.locust
+- API version: v1
+- Base path: /v1/names
+- Resource form: /v1/names/{slug}-{sha256-first-8}
+- Example: /v1/names/barack-obama-d8f75850
+- Operations:
+  - listNames
+  - getName
+  - validateName
+- Unique fields enforced across all 16 records:
+  - apiId
+  - sourceName
+  - translation
+
+Each record carries source name, translation, (d,o,g) RGB, SHA-256, namespace, version, and resource path.
+
+No server was started and no API key was created or stored.
+
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Names BUILD and API structure</title>
+<style>body{background:#081120;color:#dce8ff;font-family:ui-monospace,Menlo,monospace;margin:2rem}table{border-collapse:collapse}td,th{border:1px solid #466ea0;padding:.35rem .5rem}pre{white-space:pre-wrap}h1,h2{color:#8fc7ff}</style>
+</head><body><h1>Names BUILD and API structure</h1>
+<p>Namespace names.locust, API v1, unique fields apiId/sourceName/translation. No server started, no API key created.</p>
+<h2>BUILD-axlearn-package.bazel</h2><pre><code class="language-starlark"># gazelle:python_extension disabled
+
+load(&quot;@rules_python//python:defs.bzl&quot;, &quot;py_library&quot;)
+
+py_library(
+    name = &quot;axlearn&quot;,
+    srcs = [&quot;__init__.py&quot;],
+    visibility = [&quot;//:__subpackages__&quot;],
+)
+</code></pre>
+<h2>Unique API records</h2><table><tr><th>apiId</th><th>Source</th><th>Translation</th><th>Resource</th></tr><tr><td>barack-obama-d8f75850</td><td>Barack Obama</td><td>Yzizxp Lyznz</td><td>/v1/names/barack-obama-d8f75850</td></tr>
+<tr><td>jeff-bezos-9ae7a838</td><td>Jeff Bezos</td><td>Qvuu Yvalh</td><td>/v1/names/jeff-bezos-9ae7a838</td></tr>
+<tr><td>elon-musk-ab56c8fc</td><td>Elon Musk</td><td>Volm Nfhp</td><td>/v1/names/elon-musk-ab56c8fc</td></tr>
+<tr><td>jessica-watkins-bdb0ce91</td><td>Jessica Watkins</td><td>Qvhhrxz Dzgprmh</td><td>/v1/names/jessica-watkins-bdb0ce91</td></tr>
+<tr><td>luke-delaney-5a041679</td><td>Luke Delaney</td><td>Ofpv Wvozmvb</td><td>/v1/names/luke-delaney-5a041679</td></tr>
+<tr><td>joshua-kutryk-378c8f52</td><td>Joshua Kutryk</td><td>Qlhsfz Pfgibp</td><td>/v1/names/joshua-kutryk-378c8f52</td></tr>
+<tr><td>sergey-teteryatnikov-3ed9bb14</td><td>Sergey Teteryatnikov</td><td>Hvitvb Gvgvibzgmrplz</td><td>/v1/names/sergey-teteryatnikov-3ed9bb14</td></tr>
+<tr><td>jessica-meir-739b1fce</td><td>Jessica Meir</td><td>Qvhhrxz Nvri</td><td>/v1/names/jessica-meir-739b1fce</td></tr>
+<tr><td>jack-hathaway-4fb7cffb</td><td>Jack Hathaway</td><td>Qzxp Szgszdzb</td><td>/v1/names/jack-hathaway-4fb7cffb</td></tr>
+<tr><td>sophie-adenot-1157e55a</td><td>Sophie Adenot</td><td>Hlksrv Zwvmlg</td><td>/v1/names/sophie-adenot-1157e55a</td></tr>
+<tr><td>andrey-fedyaev-c6f10f50</td><td>Andrey Fedyaev</td><td>Zmwivb Uvwbzvz</td><td>/v1/names/andrey-fedyaev-c6f10f50</td></tr>
+<tr><td>kayla-barron-599e33bd</td><td>Kayla Barron</td><td>Pzboz Yziilm</td><td>/v1/names/kayla-barron-599e33bd</td></tr>
+<tr><td>chris-birch-e0dbf764</td><td>Chris Birch</td><td>Xsirh Yrixs</td><td>/v1/names/chris-birch-e0dbf764</td></tr>
+<tr><td>makoto-suwa-b77ab103</td><td>Makoto Suwa</td><td>Nzplgl Hfdz</td><td>/v1/names/makoto-suwa-b77ab103</td></tr>
+<tr><td>arutyun-kiviryan-98ceb150</td><td>Arutyun Kiviryan</td><td>Zifgbfm Przribzm</td><td>/v1/names/arutyun-kiviryan-98ceb150</td></tr>
+<tr><td>jesus-christ-9d92edda</td><td>Jesus Christ</td><td>Qvhfh Xsirhg</td><td>/v1/names/jesus-christ-9d92edda</td></tr></table>
+</body></html>
+
+"""Names API structure.
+
+Unique in API usage by namespace + slug + content hash. No server is started
+and no API key is created or stored.
+"""
+import hashlib
+import json
+import re
+from pathlib import Path
+
+NAMESPACE = "names.locust"
+API_VERSION = "v1"
+DOG_RGB = "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)"
+SOURCE_NAMES = [
+    "Barack Obama", "Jeff Bezos", "Elon Musk", "Jessica Watkins", "Luke Delaney",
+    "Joshua Kutryk", "Sergey Teteryatnikov", "Jessica Meir", "Jack Hathaway",
+    "Sophie Adenot", "Andrey Fedyaev", "Kayla Barron", "Chris Birch",
+    "Makoto Suwa", "Arutyun Kiviryan", "Jesus Christ",
+]
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+def atbash(text: str) -> str:
+    out = []
+    for ch in text.replace("v", "a").replace("V", "A"):
+        if "a" <= ch <= "z":
+            out.append(chr(ord("z") - (ord(ch) - ord("a"))))
+        elif "A" <= ch <= "Z":
+            out.append(chr(ord("Z") - (ord(ch) - ord("A"))))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+def api_record(name: str) -> dict:
+    digest = hashlib.sha256(name.encode()).hexdigest()
+    api_id = f"{slug(name)}-{digest[:8]}"
+    return {
+        "apiId": api_id,
+        "namespace": NAMESPACE,
+        "apiVersion": API_VERSION,
+        "resource": f"/{API_VERSION}/names/{api_id}",
+        "sourceName": name,
+        "translation": atbash(name),
+        "dogRgb": DOG_RGB,
+        "sha256": digest,
+        "uniqueFields": ["apiId", "sourceName", "translation"],
+    }
+
+def build_api() -> dict:
+    records = [api_record(name) for name in SOURCE_NAMES]
+    for field in ["apiId", "sourceName", "translation"]:
+        values = [r[field] for r in records]
+        assert len(values) == len(set(values)), field
+    return {
+        "openapi": "3.1.0",
+        "info": {"title": "Names API", "version": API_VERSION, "x-namespace": NAMESPACE},
+        "paths": {
+            "/v1/names": {"get": {"operationId": "listNames", "responses": {"200": {"description": "All unique name records"}}}},
+            "/v1/names/{apiId}": {"get": {"operationId": "getName", "parameters": [{"name": "apiId", "in": "path", "required": True, "schema": {"type": "string"}}], "responses": {"200": {"description": "One unique name record"}, "404": {"description": "Unknown apiId"}}}},
+            "/v1/names:validate": {"post": {"operationId": "validateName", "responses": {"200": {"description": "Uniqueness verdict"}, "409": {"description": "Duplicate apiId/sourceName/translation"}}}},
+        },
+        "x-build-file": "BUILD-axlearn-package.bazel",
+        "x-records": records,
+    }
+
+if __name__ == "__main__":
+    api = build_api()
+    Path(__file__).with_name("names_api_openapi.json").write_text(json.dumps(api, indent=2) + "\n")
+    print(f"Names API {len(api['x-records'])}/16 unique apiId/sourceName/translation")
+    print(api["x-records"][0]["resource"])
+
+"""Names API structure.
+
+Unique in API usage by namespace + slug + content hash. No server is started
+and no API key is created or stored.
+"""
+import hashlib
+import json
+import re
+from pathlib import Path
+
+NAMESPACE = "names.locust"
+API_VERSION = "v1"
+DOG_RGB = "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)"
+SOURCE_NAMES = [
+    "Barack Obama", "Jeff Bezos", "Elon Musk", "Jessica Watkins", "Luke Delaney",
+    "Joshua Kutryk", "Sergey Teteryatnikov", "Jessica Meir", "Jack Hathaway",
+    "Sophie Adenot", "Andrey Fedyaev", "Kayla Barron", "Chris Birch",
+    "Makoto Suwa", "Arutyun Kiviryan", "Jesus Christ",
+]
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+def atbash(text: str) -> str:
+    out = []
+    for ch in text.replace("v", "a").replace("V", "A"):
+        if "a" <= ch <= "z":
+            out.append(chr(ord("z") - (ord(ch) - ord("a"))))
+        elif "A" <= ch <= "Z":
+            out.append(chr(ord("Z") - (ord(ch) - ord("A"))))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+def api_record(name: str) -> dict:
+    digest = hashlib.sha256(name.encode()).hexdigest()
+    api_id = f"{slug(name)}-{digest[:8]}"
+    return {
+        "apiId": api_id,
+        "namespace": NAMESPACE,
+        "apiVersion": API_VERSION,
+        "resource": f"/{API_VERSION}/names/{api_id}",
+        "sourceName": name,
+        "translation": atbash(name),
+        "dogRgb": DOG_RGB,
+        "sha256": digest,
+        "uniqueFields": ["apiId", "sourceName", "translation"],
+    }
+
+def build_api() -> dict:
+    records = [api_record(name) for name in SOURCE_NAMES]
+    for field in ["apiId", "sourceName", "translation"]:
+        values = [r[field] for r in records]
+        assert len(values) == len(set(values)), field
+    return {
+        "openapi": "3.1.0",
+        "info": {"title": "Names API", "version": API_VERSION, "x-namespace": NAMESPACE},
+        "paths": {
+            "/v1/names": {"get": {"operationId": "listNames", "responses": {"200": {"description": "All unique name records"}}}},
+            "/v1/names/{apiId}": {"get": {"operationId": "getName", "parameters": [{"name": "apiId", "in": "path", "required": True, "schema": {"type": "string"}}], "responses": {"200": {"description": "One unique name record"}, "404": {"description": "Unknown apiId"}}}},
+            "/v1/names:validate": {"post": {"operationId": "validateName", "responses": {"200": {"description": "Uniqueness verdict"}, "409": {"description": "Duplicate apiId/sourceName/translation"}}}},
+        },
+        "x-build-file": "BUILD-axlearn-package.bazel",
+        "x-records": records,
+    }
+
+if __name__ == "__main__":
+    api = build_api()
+    Path(__file__).with_name("names_api_openapi.json").write_text(json.dumps(api, indent=2) + "\n")
+    print(f"Names API {len(api['x-records'])}/16 unique apiId/sourceName/translation")
+    print(api["x-records"][0]["resource"])
+
+import { createHash } from "node:crypto";
+
+export const namesApi = Object.freeze({
+  namespace: "names.locust",
+  apiVersion: "v1",
+  basePath: "/v1/names",
+  uniqueFields: Object.freeze(["apiId", "sourceName", "translation"]),
+  operations: Object.freeze(["listNames", "getName", "validateName"]),
+});
+
+export function apiIdFor(sourceName) {
+  const slug = sourceName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const digest = createHash("sha256").update(sourceName).digest("hex").slice(0, 8);
+  return `${slug}-${digest}`;
+}
+
+export function resourceFor(sourceName) {
+  return `${namesApi.basePath}/${apiIdFor(sourceName)}`;
+}
+
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Names API",
+    "version": "v1",
+    "x-namespace": "names.locust"
+  },
+  "paths": {
+    "/v1/names": {
+      "get": {
+        "operationId": "listNames",
+        "responses": {
+          "200": {
+            "description": "All unique name records"
+          }
+        }
+      }
+    },
+    "/v1/names/{apiId}": {
+      "get": {
+        "operationId": "getName",
+        "parameters": [
+          {
+            "name": "apiId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One unique name record"
+          },
+          "404": {
+            "description": "Unknown apiId"
+          }
+        }
+      }
+    },
+    "/v1/names:validate": {
+      "post": {
+        "operationId": "validateName",
+        "responses": {
+          "200": {
+            "description": "Uniqueness verdict"
+          },
+          "409": {
+            "description": "Duplicate apiId/sourceName/translation"
+          }
+        }
+      }
+    }
+  },
+  "x-build-file": "BUILD-axlearn-package.bazel",
+  "x-records": [
+    {
+      "apiId": "barack-obama-d8f75850",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/barack-obama-d8f75850",
+      "sourceName": "Barack Obama",
+      "translation": "Yzizxp Lyznz",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "d8f758500c5d3303786d5638bb720775769f52064dfb669d3540ac9074acf30e",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "jeff-bezos-9ae7a838",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/jeff-bezos-9ae7a838",
+      "sourceName": "Jeff Bezos",
+      "translation": "Qvuu Yvalh",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "9ae7a838f9f0f28eba11058b17f03e0bcfbc00b7df781a6e467f518a3c1b13cb",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "elon-musk-ab56c8fc",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/elon-musk-ab56c8fc",
+      "sourceName": "Elon Musk",
+      "translation": "Volm Nfhp",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "ab56c8fcd556536259fa9d8c1bd889e8acbcd8f0a82d618aa71acc0cd1eed43f",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "jessica-watkins-bdb0ce91",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/jessica-watkins-bdb0ce91",
+      "sourceName": "Jessica Watkins",
+      "translation": "Qvhhrxz Dzgprmh",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "bdb0ce91aac396a53b2fb1c209bf4d85c4487ce8e9bffc72cc6f86ff6849ddb9",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "luke-delaney-5a041679",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/luke-delaney-5a041679",
+      "sourceName": "Luke Delaney",
+      "translation": "Ofpv Wvozmvb",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "5a041679b97fd0db78ad51b20514a1a34d36877272c2e6e3adac37cd182a9975",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "joshua-kutryk-378c8f52",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/joshua-kutryk-378c8f52",
+      "sourceName": "Joshua Kutryk",
+      "translation": "Qlhsfz Pfgibp",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "378c8f52df1f05bafd335779ddce230bc102c70e63352156227e2cd437b7b201",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "sergey-teteryatnikov-3ed9bb14",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/sergey-teteryatnikov-3ed9bb14",
+      "sourceName": "Sergey Teteryatnikov",
+      "translation": "Hvitvb Gvgvibzgmrplz",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "3ed9bb147130b663350ec9ab2ecb115792beceac41cdb03f3b921572a106d067",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "jessica-meir-739b1fce",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/jessica-meir-739b1fce",
+      "sourceName": "Jessica Meir",
+      "translation": "Qvhhrxz Nvri",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "739b1fce141a997f6ceceae0dbee895afe984cbf6e129058a9d360098842e5ca",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "jack-hathaway-4fb7cffb",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/jack-hathaway-4fb7cffb",
+      "sourceName": "Jack Hathaway",
+      "translation": "Qzxp Szgszdzb",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "4fb7cffb58233ac3d3e2454c7440554edaa1fe3aca87ff9640cfa6e2e3778cd6",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "sophie-adenot-1157e55a",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/sophie-adenot-1157e55a",
+      "sourceName": "Sophie Adenot",
+      "translation": "Hlksrv Zwvmlg",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "1157e55aed91cb67440c4e4f55d27fe14fd6d488c6d33be3fe6b38ff7d20db16",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "andrey-fedyaev-c6f10f50",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/andrey-fedyaev-c6f10f50",
+      "sourceName": "Andrey Fedyaev",
+      "translation": "Zmwivb Uvwbzvz",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "c6f10f508ae1534ed709de1b49be3ca60f96d0bb21f4a1a05b64993ac6b56dd9",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "kayla-barron-599e33bd",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/kayla-barron-599e33bd",
+      "sourceName": "Kayla Barron",
+      "translation": "Pzboz Yziilm",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "599e33bd2968e78c7401079904e4b6a974336798d5ac9f4e60b0ebfef4eff28b",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "chris-birch-e0dbf764",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/chris-birch-e0dbf764",
+      "sourceName": "Chris Birch",
+      "translation": "Xsirh Yrixs",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "e0dbf7649f605ca2c3f3ecbbd6688c7c05eca3df795159ec7da937dae944a554",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "makoto-suwa-b77ab103",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/makoto-suwa-b77ab103",
+      "sourceName": "Makoto Suwa",
+      "translation": "Nzplgl Hfdz",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "b77ab1039a82aa6fc345d03599d0c669fe9c6c554eac4e91700117121b948517",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "arutyun-kiviryan-98ceb150",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/arutyun-kiviryan-98ceb150",
+      "sourceName": "Arutyun Kiviryan",
+      "translation": "Zifgbfm Przribzm",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "98ceb150979579eb27b835e74288914d0405a2848a1e6dd6540fa01066435ddf",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    },
+    {
+      "apiId": "jesus-christ-9d92edda",
+      "namespace": "names.locust",
+      "apiVersion": "v1",
+      "resource": "/v1/names/jesus-christ-9d92edda",
+      "sourceName": "Jesus Christ",
+      "translation": "Qvhfh Xsirhg",
+      "dogRgb": "d:rgb(255,80,80) o:rgb(80,200,255) g:rgb(120,255,140)",
+      "sha256": "9d92edda5e73c7c2e0a616e77aa025de14624f1613abaf33172f1045834e2f07",
+      "uniqueFields": [
+        "apiId",
+        "sourceName",
+        "translation"
+      ]
+    }
+  ]
+}
